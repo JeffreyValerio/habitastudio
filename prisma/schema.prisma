@@ -17,6 +17,7 @@ model User {
   role           String   @default("moderator") // admin, moderator, collaborator
   isCollaborator Boolean  @default(false)
   hourlyRate     Float? // Tarifa por hora (si es colaborador)
+  archivedAt     DateTime? // Colaborador archivado: sin acceso y fuera de listas, conserva historial
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 

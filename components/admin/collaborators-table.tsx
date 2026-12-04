@@ -4,11 +4,14 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { formatCRC } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
+import { archiveUser } from "@/app/actions/users";
 import { setCollaboratorRate } from "@/app/actions/collaborator-rates";
-import { Eye, Pencil, Check, X, Plus, Loader2 } from "lucide-react";
+import { Eye, Pencil, Check, X, Plus, Loader2, Archive } from "lucide-react";
 import { Pagination } from "@/components/ui/pagination";
 
 const ITEMS_PER_PAGE = 15;
@@ -24,6 +27,7 @@ interface Collaborator {
   email: string;
   hourlyRate: number | null;
   createdAt: Date;
+  archivedAt?: Date | null;
   hours?: number;
   earned?: number;
 }
@@ -93,6 +97,33 @@ export function CollaboratorsTable({
     }
   };
 
+  const confirmArchive = async (collab: Collaborator) => {
+    try {
+      const result = await archiveUser(collab.id);
+      if (!result.ok) {
+        toast({ title: "Error", description: result.message, variant: "destructive" });
+        return;
+      }
+      toast({ title: "Éxito", description: "Colaborador archivado" });
+      window.location.reload();
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    }
+  };
+
+  const handleArchive = (collab: Collaborator) => {
+    toast({
+      title: `¿Archivar a ${collab.name || collab.email}?`,
+      description: "Perderá el acceso y dejará de aparecer en las listas. Sus horas y pagos se conservan.",
+      variant: "destructive",
+      action: (
+        <ToastAction altText="Confirmar archivar" onClick={() => confirmArchive(collab)}>
+          Archivar
+        </ToastAction>
+      ),
+    });
+  };
+
   if (collaborators.length === 0) {
     return (
       <Card>
@@ -125,7 +156,12 @@ export function CollaboratorsTable({
           <tbody>
             {paginatedCollaborators.map((collab) => (
               <tr key={collab.id} className="border-b hover:bg-accent/50">
-                <td className="py-3 px-4">{collab.name || "Sin nombre"}</td>
+                <td className="py-3 px-4">
+                  {collab.name || "Sin nombre"}
+                  {collab.archivedAt && (
+                    <Badge variant="secondary" className="ml-2">Archivado</Badge>
+                  )}
+                </td>
                 <td className="py-3 px-4 text-sm text-muted-foreground">
                   {collab.email}
                 </td>
@@ -197,7 +233,7 @@ export function CollaboratorsTable({
                 </td>
                 <td className="py-3 px-4 text-right">
                   <div className="flex items-center justify-end gap-1">
-                    {canRegisterHours && (
+                    {canRegisterHours && !collab.archivedAt && (
                       <Button variant="ghost" size="sm" asChild title="Registrar horas">
                         <Link href={`/admin/time-management/new?userId=${collab.id}`}>
                           <Plus className="h-4 w-4" />
@@ -209,6 +245,11 @@ export function CollaboratorsTable({
                         <Eye className="h-4 w-4" />
                       </Link>
                     </Button>
+                    {canManageRates && !collab.archivedAt && (
+                      <Button variant="ghost" size="sm" title="Archivar" onClick={() => handleArchive(collab)}>
+                        <Archive className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
                 </td>
               </tr>
