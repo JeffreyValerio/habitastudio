@@ -52,7 +52,7 @@ export async function getCollaborators() {
   }
 
   return await prisma.user.findMany({
-    where: { isCollaborator: true },
+    where: { isCollaborator: true, archivedAt: null },
     select: {
       id: true,
       name: true,
@@ -72,7 +72,7 @@ export async function getCollaboratorsForTimeEntry() {
   }
 
   return await prisma.user.findMany({
-    where: { isCollaborator: true },
+    where: { isCollaborator: true, archivedAt: null },
     select: { id: true, name: true, email: true },
     orderBy: { name: "asc" },
   });
@@ -88,19 +88,26 @@ export async function getCollaboratorsWithEarnings(params: {
     throw new Error("No autorizado para ver colaboradores");
   }
 
-  const collaborators = await prisma.user.findMany({
-    where: { isCollaborator: true },
-    select: { id: true, name: true, email: true, hourlyRate: true, createdAt: true },
-  });
-
   const { start, end } = getPeriodRange(params.year, params.month, params.quincena);
+  const periodEntries = {
+    purpose: "salary",
+    entryDate: { gte: start, lte: end },
+    exitTime: { not: null },
+  };
+
+  // Archivados solo aparecen en periodos donde tienen horas pagables.
+  const collaborators = await prisma.user.findMany({
+    where: {
+      isCollaborator: true,
+      OR: [{ archivedAt: null }, { timeEntries: { some: periodEntries } }],
+    },
+    select: { id: true, name: true, email: true, hourlyRate: true, createdAt: true, archivedAt: true },
+  });
 
   const entries = await prisma.timeEntry.findMany({
     where: {
       userId: { in: collaborators.map((c) => c.id) },
-      purpose: "salary",
-      entryDate: { gte: start, lte: end },
-      exitTime: { not: null },
+      ...periodEntries,
     },
     select: { userId: true, entryTime: true, exitTime: true },
   });
@@ -272,6 +279,9 @@ export async function createManualTimeEntry(input: {
   const collaborator = await prisma.user.findUnique({ where: { id: input.userId } });
   if (!collaborator) {
     return { ok: false as const, message: "Colaborador no encontrado" };
+  }
+  if (collaborator.archivedAt) {
+    return { ok: false as const, message: "El colaborador está archivado" };
   }
 
   // Costa Rica no observa horario de verano: UTC-6 todo el año. El servidor

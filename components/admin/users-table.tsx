@@ -7,9 +7,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
-import { deleteUser } from "@/app/actions/users";
+import { deleteUser, unarchiveUser } from "@/app/actions/users";
 import { Pagination } from "@/components/ui/pagination";
-import { Pencil, Trash2 } from "lucide-react";
+import { ArchiveRestore, Pencil, Trash2 } from "lucide-react";
 
 const ITEMS_PER_PAGE = 15;
 
@@ -19,6 +19,7 @@ interface User {
   email: string;
   role: string;
   hourlyRate: number | null;
+  archivedAt: Date | null;
   createdAt: Date;
 }
 
@@ -58,6 +59,20 @@ export function UsersTable({ users }: { users: User[] }) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleRestore = async (id: string) => {
+    try {
+      const result = await unarchiveUser(id);
+      if (!result.ok) {
+        toast({ title: "Error", description: result.message, variant: "destructive" });
+        return;
+      }
+      toast({ title: "Éxito", description: "Usuario restaurado" });
+      window.location.reload();
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     }
   };
 
@@ -103,7 +118,11 @@ export function UsersTable({ users }: { users: User[] }) {
               const role = roleConfig[u.role] || { label: u.role, color: "bg-gray-100 text-gray-800" };
               return (
                 <tr key={u.id} className="border-b hover:bg-accent/50">
-                  <td className="py-3 px-4 font-medium">{u.name || "Sin nombre"}</td>
+                  <td className="py-3 px-4 font-medium">{u.name || "Sin nombre"}
+                    {u.archivedAt && (
+                      <Badge variant="secondary" className="ml-2">Archivado</Badge>
+                    )}
+                  </td>
                   <td className="py-3 px-4 text-sm text-muted-foreground">{u.email}</td>
                   <td className="py-3 px-4">
                     <Badge className={role.color}>{role.label}</Badge>
@@ -121,6 +140,11 @@ export function UsersTable({ users }: { users: User[] }) {
                           <Pencil className="h-4 w-4" />
                         </Link>
                       </Button>
+                      {u.archivedAt && (
+                        <Button variant="ghost" size="sm" title="Restaurar" onClick={() => handleRestore(u.id)}>
+                          <ArchiveRestore className="h-4 w-4" />
+                        </Button>
+                      )}
                       <Button
                         variant="ghost"
                         size="sm"

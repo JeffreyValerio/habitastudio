@@ -29,6 +29,7 @@ export async function getUsers() {
       role: true,
       isCollaborator: true,
       hourlyRate: true,
+      archivedAt: true,
       createdAt: true,
     },
     orderBy: { createdAt: "desc" },
@@ -99,6 +100,42 @@ export async function updateUser(id: string, data: z.infer<typeof updateUserSche
 
   revalidatePath("/admin/settings/users");
   return { ok: true as const, user };
+}
+
+export async function archiveUser(id: string) {
+  const admin = await requireAdmin();
+
+  if (admin.id === id) {
+    return { ok: false as const, message: "No puedes archivar tu propia cuenta" };
+  }
+
+  const target = await prisma.user.findUnique({ where: { id } });
+  if (!target || !target.isCollaborator || target.role === "admin") {
+    return { ok: false as const, message: "Colaborador no encontrado" };
+  }
+
+  if (!target.archivedAt) {
+    await prisma.user.update({ where: { id }, data: { archivedAt: new Date() } });
+  }
+
+  revalidatePath("/admin/time-management");
+  revalidatePath("/admin/settings/users");
+  return { ok: true as const };
+}
+
+export async function unarchiveUser(id: string) {
+  await requireAdmin();
+
+  const target = await prisma.user.findUnique({ where: { id } });
+  if (!target) {
+    return { ok: false as const, message: "Usuario no encontrado" };
+  }
+
+  await prisma.user.update({ where: { id }, data: { archivedAt: null } });
+
+  revalidatePath("/admin/time-management");
+  revalidatePath("/admin/settings/users");
+  return { ok: true as const };
 }
 
 export async function deleteUser(id: string) {
