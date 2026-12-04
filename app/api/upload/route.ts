@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { uploadImage } from "@/lib/cloudinary";
+import { getCurrentUser } from "@/lib/auth";
 
 export async function POST(request: NextRequest) {
+  // Cualquier rol con sesión (admin, moderador, jefe de taller) sube imágenes desde el panel.
+  if (!(await getCurrentUser())) {
+    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  }
+
   try {
     const formData = await request.formData();
     const file = formData.get("file") as File;
